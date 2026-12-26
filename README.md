@@ -116,3 +116,11 @@ Standard audio generators produce clicks or reverb tail cutoffs at the loop poin
 ## License
 
 MIT License — Copyright (c) 2026 proofgauge.
+
+## Replacing an existing export
+
+For PCM WAV and transcoded audio, choose a regular file in a writable directory with enough room for a new copy. The exporter prepares the replacement beside the destination. It only replaces the previous file after a successful write and a nonempty result. Symlinks and directory destinations are rejected for these file outputs. A nonempty file can still contain invalid media.
+
+Uncompressed PCM is written through the same publication step as compressed formats. The existing file remains readable during conversion.
+
+Covered entry points include `write_wav`, `export_audio`. Run `python -m pytest -q tests/test_output_commit.py` to exercise interrupted and successful writes.

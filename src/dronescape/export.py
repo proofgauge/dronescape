@@ -11,6 +11,7 @@ from pathlib import Path
 
 import numpy as np
 
+from dronescape._output import staged_output
 from dronescape.engine import DroneConfig, DroneResult, generate_drone
 
 SUPPORTED_FORMATS: tuple[str, ...] = ("wav", "mp3", "ogg", "flac")
@@ -51,10 +52,10 @@ def write_wav(
     bit_depth: int = 16,
 ) -> Path:
     """Write stereo audio directly to a PCM WAV file."""
-    out_path = Path(path)
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_bytes(encode_wav_bytes(audio, sample_rate=sample_rate, bit_depth=bit_depth))
-    return out_path
+    final = Path(path)
+    with staged_output(final) as out_path:
+        out_path.write_bytes(encode_wav_bytes(audio, sample_rate=sample_rate, bit_depth=bit_depth))
+        return final
 
 
 def _infer_format(path: Path, explicit_fmt: str | None) -> str:
@@ -81,44 +82,46 @@ def export_audio(
     if target_fmt == "wav":
         return write_wav(out_path, result.audio, sample_rate=result.sample_rate, bit_depth=bit_depth)
 
-    ffmpeg_bin = shutil.which("ffmpeg")
-    if not ffmpeg_bin:
-        raise RuntimeError(
-            f"FFmpeg is required to export '{target_fmt}' files, but 'ffmpeg' was not found on PATH."
-        )
+    final = out_path
+    with staged_output(final) as out_path:
+        ffmpeg_bin = shutil.which("ffmpeg")
+        if not ffmpeg_bin:
+            raise RuntimeError(
+                f"FFmpeg is required to export '{target_fmt}' files, but 'ffmpeg' was not found on PATH."
+            )
 
-    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
-        tmp_wav = Path(tmp.name)
+        with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+            tmp_wav = Path(tmp.name)
 
-    try:
-        write_wav(tmp_wav, result.audio, sample_rate=result.sample_rate, bit_depth=24)
-        cmd = [
-            ffmpeg_bin,
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(tmp_wav),
-            "-metadata",
-            f"title=dronescape: {result.preset.title} ({result.key})",
-            "-metadata",
-            f"comment=preset={result.preset.name} key={result.key} seed={result.seed}",
-        ]
-        if target_fmt == "mp3":
-            cmd += ["-c:a", "libmp3lame", "-b:a", bitrate]
-        elif target_fmt == "ogg":
-            cmd += ["-c:a", "libvorbis", "-q:a", "6"]
-        elif target_fmt == "flac":
-            cmd += ["-c:a", "flac", "-compression_level", "5"]
+        try:
+            write_wav(tmp_wav, result.audio, sample_rate=result.sample_rate, bit_depth=24)
+            cmd = [
+                ffmpeg_bin,
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(tmp_wav),
+                "-metadata",
+                f"title=dronescape: {result.preset.title} ({result.key})",
+                "-metadata",
+                f"comment=preset={result.preset.name} key={result.key} seed={result.seed}",
+            ]
+            if target_fmt == "mp3":
+                cmd += ["-c:a", "libmp3lame", "-b:a", bitrate]
+            elif target_fmt == "ogg":
+                cmd += ["-c:a", "libvorbis", "-q:a", "6"]
+            elif target_fmt == "flac":
+                cmd += ["-c:a", "flac", "-compression_level", "5"]
 
-        cmd.append(str(out_path))
-        proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
-        if proc.returncode != 0:
-            raise RuntimeError(f"FFmpeg failed exporting {target_fmt}: {proc.stderr.strip()}")
-    finally:
-        tmp_wav.unlink(missing_ok=True)
+            cmd.append(str(out_path))
+            proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+            if proc.returncode != 0:
+                raise RuntimeError(f"FFmpeg failed exporting {target_fmt}: {proc.stderr.strip()}")
+        finally:
+            tmp_wav.unlink(missing_ok=True)
 
-    return out_path
+        return final
 
 
 def render_to_file(
