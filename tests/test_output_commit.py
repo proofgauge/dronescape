@@ -37,7 +37,7 @@ def test_replace_only_on_success(tmp_path):
 
 
 def test_pcm_write_failure_preserves_old_audio(tmp_path, monkeypatch):
-    from pathlib import Path
+    import wave
 
     import numpy as np
 
@@ -45,15 +45,14 @@ def test_pcm_write_failure_preserves_old_audio(tmp_path, monkeypatch):
 
     out = tmp_path / "old.wav"
     out.write_bytes(b"original")
-    save = Path.write_bytes
+    save = wave.Wave_write.writeframesraw
     samples = np.zeros((16, 2))
 
-    def interrupt(path, data):
-        assert data[:4] == b"RIFF"
-        save(path, data[:8])
+    def interrupt(writer, data):
+        save(writer, data[:12])
         raise OSError("disk full")
 
-    monkeypatch.setattr(Path, "write_bytes", interrupt)
+    monkeypatch.setattr(wave.Wave_write, "writeframesraw", interrupt)
     with pytest.raises(OSError, match="disk full"):
         write_wav(out, samples)
     assert out.read_bytes() == b"original"
