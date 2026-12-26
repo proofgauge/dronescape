@@ -234,7 +234,17 @@ _STUDIO_HTML = """<!doctype html>
       color: var(--muted);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
-  </style>
+
+:root { color-scheme: dark; }
+input:focus-visible, select:focus-visible, textarea:focus-visible,
+button:focus-visible, a:focus-visible {
+  outline: 3px solid #88dbff;
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+}
+</style>
 </head>
 <body>
   <header>
@@ -252,23 +262,23 @@ _STUDIO_HTML = """<!doctype html>
 
       <h2>Parameters</h2>
       <div class="control">
-        <label>Loop Duration <span class="val" id="durVal">8.0 s</span></label>
+        <label for="duration">Loop Duration <span class="val" id="durVal">8.0 s</span></label>
         <input type="range" id="duration" min="4" max="30" step="1" value="8" />
       </div>
       <div class="control">
-        <label>Root Key</label>
+        <label for="keySelect">Root Key</label>
         <select id="keySelect"></select>
       </div>
       <div class="control">
-        <label>Darkness / Warmth <span class="val" id="darkVal">0.42</span></label>
+        <label for="darkness">Darkness / Warmth <span class="val" id="darkVal">0.42</span></label>
         <input type="range" id="darkness" min="0" max="1" step="0.02" value="0.42" />
       </div>
       <div class="control">
-        <label>Stereo Width <span class="val" id="widthVal">1.15</span></label>
+        <label for="width">Stereo Width <span class="val" id="widthVal">1.15</span></label>
         <input type="range" id="width" min="0" max="2" step="0.05" value="1.15" />
       </div>
       <div class="control">
-        <label>Deterministic Seed</label>
+        <label for="seed">Deterministic Seed</label>
         <div class="row">
           <input type="number" id="seed" value="42" min="0" max="999999" />
           <button class="btn" id="randSeed" type="button" title="Randomize seed">Dice</button>

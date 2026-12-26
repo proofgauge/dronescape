@@ -62,8 +62,10 @@ def test_studio_render_and_analyze(studio_url: str) -> None:
 def test_studio_error_handling(studio_url: str) -> None:
     with pytest.raises(urllib.error.HTTPError) as exc_bad:
         urllib.request.urlopen(f"{studio_url}/api/render?preset=invalid-name")
-    assert exc_bad.value.code == 400
+    with exc_bad.value as response:
+        assert response.code == 400
 
     with pytest.raises(urllib.error.HTTPError) as exc_404:
         urllib.request.urlopen(f"{studio_url}/api/does-not-exist")
-    assert exc_404.value.code == 404
+    with exc_404.value as response:
+        assert response.code == 404
